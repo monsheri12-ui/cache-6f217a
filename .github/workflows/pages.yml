@@ -1,8 +1,9 @@
 name: Publish static payload
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: ["payload/**"]
   workflow_dispatch:
 
 permissions:
@@ -21,14 +22,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Download verified payload
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checkout encrypted payload
+        uses: actions/checkout@v4
+      - name: Verify and unpack payload
         run: |
-          mkdir -p "$RUNNER_TEMP/input" "$RUNNER_TEMP/site"
-          gh release download v1 --repo "$GITHUB_REPOSITORY" --pattern "cache-6f217a-payload-20261129.tar" --dir "$RUNNER_TEMP/input"
-          printf '%s  %s\n' 'beda9a90cac3e365e9f67361907eda6d171dd5799688a1030e30b53a83bf0dae' "$RUNNER_TEMP/input/cache-6f217a-payload-20261129.tar" | sha256sum --check --strict
-          tar --extract --file "$RUNNER_TEMP/input/cache-6f217a-payload-20261129.tar" --directory "$RUNNER_TEMP/site" --no-same-owner --no-same-permissions
+          mkdir -p "$RUNNER_TEMP/site"
+          test "$(find payload -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9].bin' | wc -l)" -eq 103
+          cat payload/[0-9][0-9][0-9][0-9].bin > "$RUNNER_TEMP/payload.tar"
+          printf '%s  %s\n' 'beda9a90cac3e365e9f67361907eda6d171dd5799688a1030e30b53a83bf0dae' "$RUNNER_TEMP/payload.tar" | sha256sum --check --strict
+          tar --extract --file "$RUNNER_TEMP/payload.tar" --directory "$RUNNER_TEMP/site" --no-same-owner --no-same-permissions
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
